@@ -6,6 +6,7 @@
 - GitHub：`https://github.com/rong5525/yuhong`
 - 网站：`http://yuhong.li`
 - 背单词：`http://yuhong.li/vocabulary/`
+- 背单词独立域名：`https://word.rongheng.li/`
 
 ## 目录说明
 
@@ -60,6 +61,17 @@ git push origin main
 ```
 
 GitHub Pages 会自动发布主分支。通常等待一两分钟后刷新线上网站即可。
+
+## 发布 word.rongheng.li
+
+先运行完整检查并生成 Cloudflare Pages 部署包：
+
+```powershell
+.\vocabulary\scripts\validate-site.ps1
+.\vocabulary\scripts\build-cloudflare-package.ps1
+```
+
+生成结果位于 `deploy\word.rongheng.li\word-rongheng-li.zip`。在 Cloudflare 的 `word-rongheng-li` Pages 项目中选择创建新部署并上传这个压缩包，即可更新独立域名。`deploy/` 是可重新生成的临时目录，不提交到 Git。
 
 ## 安全边界
 

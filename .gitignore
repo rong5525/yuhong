@@ -1,1 +1,3 @@
 _migration/
+deploy/
+.npm-cache/
