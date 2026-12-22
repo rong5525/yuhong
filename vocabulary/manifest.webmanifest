@@ -1,0 +1,10 @@
+{
+  "name": "发音卡 · Vocabulary",
+  "short_name": "发音卡",
+  "description": "个人英语发音与词汇练习工具",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#111827",
+  "lang": "zh-CN"
+}
