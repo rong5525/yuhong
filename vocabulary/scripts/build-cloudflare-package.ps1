@@ -43,4 +43,4 @@ Get-ChildItem -LiteralPath (Join-Path $vocabularyRoot 'data') -Filter '*.json' |
 }
 
 Compress-Archive -Path (Join-Path $siteRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal
-Write-Host "Cloudflare Pages package created: $archivePath"
+Write-Host "Cloudflare Workers Static Assets package created: $archivePath"

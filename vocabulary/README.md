@@ -23,7 +23,7 @@
 
 完整维护和重新发布流程见仓库根目录的 `MAINTENANCE.md`。
 
-独立域名 `word.rongheng.li` 的 Cloudflare Pages 部署包可通过以下命令生成：
+独立域名 `word.rongheng.li` 的 Cloudflare Workers Static Assets 部署包可通过以下命令生成：
 
 ```powershell
 .\vocabulary\scripts\build-cloudflare-package.ps1

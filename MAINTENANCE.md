@@ -64,15 +64,17 @@ GitHub Pages 会自动发布主分支。通常等待一两分钟后刷新线上�
 
 ## 发布 word.rongheng.li
 
-先运行完整检查并生成 Cloudflare Pages 部署包：
+先运行完整检查并生成 Cloudflare Workers Static Assets 部署包：
 
 ```powershell
 .\vocabulary\scripts\validate-site.ps1
 .\vocabulary\scripts\build-cloudflare-package.ps1
 ```
 
-生成结果位于 `deploy\word.rongheng.li\word-rongheng-li.zip`。在 Cloudflare 的 `word-rongheng-li` Pages 项目中选择创建新部署并上传这个压缩包，即可更新独立域名。`deploy/` 是可重新生成的临时目录，不提交到 Git。
+生成结果位于 `deploy\word.rongheng.li\word-rongheng-li.zip`。在 Cloudflare 的 Workers & Pages 中打开 `word-rongheng-li`，选择 **New deployment**，上传这个压缩包并部署，即可同时更新 `word.rongheng.li` 和备用的 `word-rongheng-li.rong55256636.workers.dev`。`deploy/` 是可重新生成的临时目录，不提交到 Git。
+
+正式域名已经作为该 Worker 的 Production Custom Domain 绑定。更新网站时不需要再改 DNS 或重新绑定域名。
 
 ## 安全边界
 
-当前网站是 GitHub Pages 静态网站。HTTPS 可用时密码通过 PBKDF2 加盐计算后校验；当前 HTTP 域名使用不含明文密码的兼容校验值。它足以作为个人使用和普通访问隔离，但静态网站无法提供服务端级别的保密能力。若未来要存放敏感数据、在线同步学习记录或开放给很多用户，应迁移到带数据库和服务端登录的部署方式。
+当前网站分别由 GitHub Pages 和 Cloudflare Workers Static Assets 托管，都是静态网站。HTTPS 可用时密码通过 PBKDF2 加盐计算后校验；当前 HTTP 域名使用不含明文密码的兼容校验值。它足以作为个人使用和普通访问隔离，但静态网站无法提供服务端级别的保密能力。若未来要存放敏感数据、在线同步学习记录或开放给很多用户，应迁移到带数据库和服务端登录的部署方式。
