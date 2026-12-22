@@ -12,6 +12,15 @@ try {
   node --check .\vocabulary\sw.js
   if ($LASTEXITCODE -ne 0) { throw 'sw.js validation failed.' }
 
+  $html = Get-Content -LiteralPath (Join-Path $siteRoot 'index.html') -Raw
+  $app = Get-Content -LiteralPath (Join-Path $siteRoot 'app.js') -Raw
+  foreach ($requiredId in @('controlDrawer', 'pronunciationButton', 'masteredButton', 'audioRow')) {
+    if ($html -notmatch "id=`"$requiredId`"") { throw "Missing required interface element: $requiredId." }
+  }
+  foreach ($requiredExportField in @('recognition', 'familiarity_level_0_to_3', 'pronunciation', 'last_decision')) {
+    if (-not $app.Contains($requiredExportField)) { throw "Missing CSV field: $requiredExportField." }
+  }
+
   $accounts = Get-Content -LiteralPath (Join-Path $siteRoot 'config\accounts.json') -Raw | ConvertFrom-Json
   if (@($accounts.accounts).Count -lt 1) { throw 'At least one enabled account is required.' }
   $duplicateUsers = @($accounts.accounts | Group-Object username | Where-Object Count -gt 1)

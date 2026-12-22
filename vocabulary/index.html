@@ -34,53 +34,9 @@
     </section>
 
     <main class="app-shell" id="appShell" hidden>
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">PERSONAL VOCABULARY TRAINER</p>
-          <h1>发音卡</h1>
-        </div>
-        <div class="topbar-actions">
-          <span class="user-chip" id="userBadge"></span>
-          <button class="icon-button" id="settingsButton" type="button" aria-expanded="false">设置</button>
-          <button class="icon-button logout-button" id="logoutButton" type="button">退出</button>
-        </div>
-      </header>
-
-      <section class="control-panel" aria-label="学习设置">
-        <label>
-          <span>词库</span>
-          <select id="bookSelect" aria-label="选择词库"></select>
-        </label>
-        <label>
-          <span>模式</span>
-          <select id="modeSelect" aria-label="选择学习模式">
-            <option value="all">全部词汇</option>
-            <option value="unmastered">只背未掌握</option>
-            <option value="learning">错词复习</option>
-          </select>
-        </label>
-      </section>
-
-      <section class="settings-panel" id="settingsPanel" hidden>
-        <label class="toggle-row">
-          <span>
-            <strong>自动朗读</strong>
-            <small>切换到新词时自动播放</small>
-          </span>
-          <input id="autoplayToggle" type="checkbox" checked />
-        </label>
-        <label>
-          <span>默认口音</span>
-          <select id="accentSelect">
-            <option value="en-US">美式英语</option>
-            <option value="en-GB">英式英语</option>
-          </select>
-        </label>
-        <label>
-          <span>语速 <output id="rateOutput">0.85×</output></span>
-          <input id="rateInput" type="range" min="0.55" max="1.1" step="0.05" value="0.85" />
-        </label>
-      </section>
+      <button class="menu-button" id="menuButton" type="button" aria-expanded="false" aria-controls="controlDrawer">
+        <span aria-hidden="true">•••</span><span class="sr-only">打开学习选项</span>
+      </button>
 
       <section class="progress-block" aria-label="学习进度">
         <div class="progress-copy">
@@ -93,7 +49,8 @@
       </section>
 
       <section class="study-stage" aria-live="polite">
-        <div class="swipe-hint swipe-hint-left">不认识</div>
+        <div class="swipe-hint swipe-hint-up">↑ 发音待练</div>
+        <div class="swipe-hint swipe-hint-left">← 不认识</div>
         <article class="word-card" id="wordCard" tabindex="0">
           <div class="card-topline">
             <div class="tag-list" id="tagList"></div>
@@ -105,9 +62,8 @@
             <div class="phonetics" id="phonetics"></div>
           </div>
 
-          <div class="audio-row">
+          <div class="audio-row" id="audioRow">
             <button class="audio-button" id="usButton" type="button">美音</button>
-            <button class="audio-button" id="ukButton" type="button">英音</button>
             <button class="audio-button" id="slowButton" type="button">慢速</button>
           </div>
 
@@ -116,36 +72,90 @@
             <p class="meaning-zh" id="meaningZh"></p>
             <p class="meaning-en" id="meaningEn"></p>
           </div>
+          <p class="tap-hint">轻点空白处打开选项</p>
         </article>
-        <div class="swipe-hint swipe-hint-right">认识</div>
+        <div class="swipe-hint swipe-hint-right">认识会读 →</div>
+        <div class="swipe-hint swipe-hint-down">↓ 熟练掌握</div>
       </section>
 
-      <section class="action-row" aria-label="单词判断">
-        <button class="decision-button unknown" id="unknownButton" type="button">
-          <span>←</span> 不认识
-        </button>
-        <button class="decision-button known" id="knownButton" type="button">
-          认识 <span>→</span>
-        </button>
-      </section>
-      <p class="keyboard-hint">手机左右滑动 · 键盘 ← / → · 空格朗读 · Enter 显示释义</p>
-
-      <section class="stats-grid" aria-label="学习统计">
-        <div><strong id="knownCount">0</strong><span>已掌握</span></div>
-        <div><strong id="learningCount">0</strong><span>待复习</span></div>
-        <div><strong id="favoriteCount">0</strong><span>已收藏</span></div>
-        <div><strong id="seenCount">0</strong><span>已看过</span></div>
+      <section class="action-row" aria-label="四向单词判断">
+        <button class="decision-button pronunciation" id="pronunciationButton" type="button">发音待练</button>
+        <button class="decision-button unknown" id="unknownButton" type="button">不认识</button>
+        <button class="decision-button mastered" id="masteredButton" type="button">熟练掌握</button>
+        <button class="decision-button known" id="knownButton" type="button">认识会读</button>
       </section>
 
-      <section class="utility-row">
-        <button id="exportButton" type="button">导出当前词库与进度</button>
-        <button id="resetButton" type="button">清除本机进度</button>
-      </section>
+      <div class="drawer-backdrop" id="drawerBackdrop" hidden>
+        <aside class="control-drawer" id="controlDrawer" aria-label="学习选项" aria-hidden="true">
+          <header class="topbar">
+            <div>
+              <p class="eyebrow">VOCABULARY FUNNEL</p>
+              <h1>学习选项</h1>
+            </div>
+            <div class="topbar-actions">
+              <span class="user-chip" id="userBadge"></span>
+              <button class="icon-button" id="closeDrawerButton" type="button">完成</button>
+              <button class="icon-button logout-button" id="logoutButton" type="button">退出</button>
+            </div>
+          </header>
 
-      <footer>
-        <p>各账号的学习记录独立保存在当前浏览器中，不会上传。</p>
-        <p><a href="ATTRIBUTIONS.md">词库来源与开放许可</a></p>
-      </footer>
+          <section class="control-panel" aria-label="词库和筛选">
+            <label>
+              <span>词库</span>
+              <select id="bookSelect" aria-label="选择词库"></select>
+            </label>
+            <label>
+              <span>筛选</span>
+              <select id="modeSelect" aria-label="选择学习筛选">
+                <option value="unmastered">未完全掌握</option>
+                <option value="all">全部词汇</option>
+                <option value="unknown">不认识</option>
+                <option value="pronunciation">发音待练</option>
+                <option value="mastered">已熟练</option>
+                <option value="favorite">已收藏</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="settings-panel" id="settingsPanel">
+            <label class="toggle-row">
+              <span>
+                <strong>自动朗读美音</strong>
+                <small>切换到新词时自动播放</small>
+              </span>
+              <input id="autoplayToggle" type="checkbox" checked />
+            </label>
+            <label>
+              <span>正常语速 <output id="rateOutput">0.85×</output></span>
+              <input id="rateInput" type="range" min="0.55" max="1.1" step="0.05" value="0.85" />
+            </label>
+          </section>
+
+          <section class="gesture-legend" aria-label="手势说明">
+            <div><strong>左滑</strong><span>不认识 · 熟练度 0</span></div>
+            <div><strong>右滑</strong><span>认识且会读 · 熟练度 2</span></div>
+            <div><strong>上滑</strong><span>认识但发音待练</span></div>
+            <div><strong>下滑</strong><span>熟练掌握 · 熟练度 3</span></div>
+          </section>
+
+          <section class="stats-grid" aria-label="学习统计">
+            <div><strong id="knownCount">0</strong><span>已认识</span></div>
+            <div><strong id="learningCount">0</strong><span>不认识</span></div>
+            <div><strong id="pronunciationCount">0</strong><span>发音待练</span></div>
+            <div><strong id="masteredCount">0</strong><span>已熟练</span></div>
+          </section>
+
+          <section class="utility-row">
+            <button id="exportButton" type="button">导出 CSV（Excel 可打开）</button>
+            <button id="resetButton" type="button">清除本机进度</button>
+          </section>
+
+          <footer>
+            <p>进度只保存在当前浏览器。导出文件包含认识状态、熟练度和发音状态。</p>
+            <p><a href="ATTRIBUTIONS.md">词库来源与开放许可</a></p>
+          </footer>
+        </aside>
+      </div>
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

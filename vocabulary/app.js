@@ -25,12 +25,14 @@ const els = {
   appShell: document.querySelector("#appShell"),
   userBadge: document.querySelector("#userBadge"),
   logoutButton: document.querySelector("#logoutButton"),
+  menuButton: document.querySelector("#menuButton"),
+  closeDrawerButton: document.querySelector("#closeDrawerButton"),
+  drawerBackdrop: document.querySelector("#drawerBackdrop"),
+  controlDrawer: document.querySelector("#controlDrawer"),
   bookSelect: document.querySelector("#bookSelect"),
   modeSelect: document.querySelector("#modeSelect"),
-  settingsButton: document.querySelector("#settingsButton"),
   settingsPanel: document.querySelector("#settingsPanel"),
   autoplayToggle: document.querySelector("#autoplayToggle"),
-  accentSelect: document.querySelector("#accentSelect"),
   rateInput: document.querySelector("#rateInput"),
   rateOutput: document.querySelector("#rateOutput"),
   positionLabel: document.querySelector("#positionLabel"),
@@ -45,15 +47,17 @@ const els = {
   meaningEn: document.querySelector("#meaningEn"),
   revealButton: document.querySelector("#revealButton"),
   favoriteButton: document.querySelector("#favoriteButton"),
+  audioRow: document.querySelector("#audioRow"),
   usButton: document.querySelector("#usButton"),
-  ukButton: document.querySelector("#ukButton"),
   slowButton: document.querySelector("#slowButton"),
   unknownButton: document.querySelector("#unknownButton"),
   knownButton: document.querySelector("#knownButton"),
+  pronunciationButton: document.querySelector("#pronunciationButton"),
+  masteredButton: document.querySelector("#masteredButton"),
   knownCount: document.querySelector("#knownCount"),
   learningCount: document.querySelector("#learningCount"),
-  favoriteCount: document.querySelector("#favoriteCount"),
-  seenCount: document.querySelector("#seenCount"),
+  pronunciationCount: document.querySelector("#pronunciationCount"),
+  masteredCount: document.querySelector("#masteredCount"),
   exportButton: document.querySelector("#exportButton"),
   resetButton: document.querySelector("#resetButton"),
   toast: document.querySelector("#toast"),
@@ -62,11 +66,11 @@ const els = {
 const initialState = {
   bookId: "01-primary",
   mode: "unmastered",
-  accent: "en-US",
   rate: 0.85,
   autoplay: true,
   words: {},
   positions: {},
+  currentWords: {},
 };
 
 let manifest = [];
@@ -77,8 +81,12 @@ let queue = [];
 let index = 0;
 let revealed = false;
 let touchStartX = null;
+let touchStartY = null;
 let dragX = 0;
+let dragY = 0;
 let toastTimer = null;
+let eventsBound = false;
+let lastGestureAt = 0;
 let state = structuredClone(initialState);
 
 function storageKey(username) {
@@ -97,7 +105,13 @@ function loadState() {
       }
     }
     const saved = JSON.parse(raw || "{}");
-    return { ...initialState, ...saved, words: saved.words || {}, positions: saved.positions || {} };
+    return {
+      ...initialState,
+      ...saved,
+      words: saved.words || {},
+      positions: saved.positions || {},
+      currentWords: saved.currentWords || {},
+    };
   } catch {
     return structuredClone(initialState);
   }
@@ -221,11 +235,13 @@ async function verifyPassword(password, account) {
 
 async function enterApp(account) {
   currentUser = { username: account.username, displayName: account.displayName || account.username };
-  sessionStorage.setItem(SESSION_KEY, currentUser.username);
+  localStorage.setItem(SESSION_KEY, currentUser.username);
   state = loadState();
+  if (state.mode === "learning") state.mode = "unknown";
   els.userBadge.textContent = currentUser.displayName;
   els.loginScreen.hidden = true;
   els.appShell.hidden = false;
+  document.body.classList.add("study-mode");
   await loadVocabulary();
 }
 
@@ -254,6 +270,7 @@ async function handleLogin(event) {
 }
 
 function logout() {
+  localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
   window.location.reload();
 }
@@ -263,13 +280,22 @@ function currentWord() {
 }
 
 function progressFor(word) {
-  return state.words[word] || {
-    status: "new",
-    seen: 0,
-    known: 0,
-    unknown: 0,
-    favorite: false,
-    lastSeen: "",
+  const saved = state.words[word] || {};
+  const legacyRecognition = saved.status === "known" ? "known" : saved.status === "learning" ? "unknown" : "unassessed";
+  const legacyFamiliarity = saved.status === "known" ? 2 : saved.status === "learning" ? 0 : null;
+  return {
+    status: saved.status || "new",
+    recognition: saved.recognition || legacyRecognition,
+    familiarity: Number.isFinite(saved.familiarity) ? saved.familiarity : legacyFamiliarity,
+    pronunciation: saved.pronunciation || "unassessed",
+    seen: Number(saved.seen || 0),
+    known: Number(saved.known || 0),
+    unknown: Number(saved.unknown || 0),
+    pronunciationKnown: Number(saved.pronunciationKnown || 0),
+    pronunciationReview: Number(saved.pronunciationReview || 0),
+    favorite: Boolean(saved.favorite),
+    lastDecision: saved.lastDecision || "",
+    lastSeen: saved.lastSeen || "",
   };
 }
 
@@ -277,17 +303,32 @@ function queueKey() {
   return `${state.bookId}:${state.mode}`;
 }
 
-function buildQueue() {
-  if (state.mode === "learning") {
-    queue = deck.filter((item) => progressFor(item.w).status === "learning");
-  } else if (state.mode === "unmastered") {
-    queue = deck.filter((item) => progressFor(item.w).status !== "known");
-  } else {
-    queue = [...deck];
+function matchesMode(item) {
+  const progress = progressFor(item.w);
+  if (state.mode === "unknown") return progress.recognition === "unknown";
+  if (state.mode === "pronunciation") return progress.pronunciation === "learning";
+  if (state.mode === "mastered") return progress.familiarity === 3;
+  if (state.mode === "favorite") return progress.favorite;
+  if (state.mode === "unmastered") {
+    return progress.recognition !== "known" || progress.pronunciation !== "known" || progress.familiarity !== 3;
   }
+  return true;
+}
 
+function buildQueue() {
+  queue = deck.filter(matchesMode);
+  const rememberedWord = state.currentWords[queueKey()];
+  const rememberedIndex = rememberedWord ? queue.findIndex((item) => item.w === rememberedWord) : -1;
   const storedIndex = Number(state.positions[queueKey()] || 0);
-  index = queue.length ? Math.min(storedIndex, queue.length - 1) : 0;
+  index = queue.length ? (rememberedIndex >= 0 ? rememberedIndex : Math.min(storedIndex, queue.length - 1)) : 0;
+  rememberCurrentWord();
+}
+
+function rememberCurrentWord() {
+  state.positions[queueKey()] = index;
+  const item = currentWord();
+  if (item) state.currentWords[queueKey()] = item.w;
+  else delete state.currentWords[queueKey()];
 }
 
 async function loadBook(bookId, preservePosition = true) {
@@ -299,9 +340,13 @@ async function loadBook(bookId, preservePosition = true) {
   if (!response.ok) throw new Error(`Unable to load ${book.file}`);
   deck = await response.json();
   state.bookId = book.id;
-  if (!preservePosition) state.positions[queueKey()] = 0;
+  if (!preservePosition) {
+    state.positions[queueKey()] = 0;
+    delete state.currentWords[queueKey()];
+  }
   saveState();
   buildQueue();
+  saveState();
   els.bookDescription.textContent = `${book.description} · ${book.count.toLocaleString()} 词`;
   renderCard(true);
   updateStats();
@@ -312,32 +357,31 @@ function renderCard(allowAutoplay = false) {
   revealed = false;
   els.meaning.hidden = true;
   els.revealButton.hidden = false;
-  els.wordCard.classList.remove("exit-left", "exit-right");
+  els.wordCard.classList.remove("exit-left", "exit-right", "exit-up", "exit-down");
   els.wordCard.style.transform = "";
   els.wordCard.style.opacity = "";
 
   if (!item) {
-    els.wordText.textContent = state.mode === "learning" ? "没有错词" : "已完成";
-    els.phonetics.textContent = "换一个词库或学习模式继续";
+    els.wordText.textContent = "当前筛选已完成";
+    els.phonetics.textContent = "轻点空白处更换词库或筛选";
     els.tagList.innerHTML = "";
     els.meaningZh.textContent = "";
     els.meaningEn.textContent = "";
     els.revealButton.hidden = true;
     els.favoriteButton.hidden = true;
+    els.audioRow.hidden = true;
     updateProgress();
     return;
   }
 
   els.favoriteButton.hidden = false;
+  els.audioRow.hidden = false;
   els.wordText.textContent = item.w;
   els.tagList.innerHTML = (item.tags || [])
     .map((tag) => `<span class="tag">${TAG_LABELS[tag] || tag}</span>`)
     .join("");
 
-  const phones = [];
-  if (item.us) phones.push(`<span>US /${escapeHtml(item.us)}/</span>`);
-  if (item.uk && item.uk !== item.us) phones.push(`<span>UK /${escapeHtml(item.uk)}/</span>`);
-  els.phonetics.innerHTML = phones.join("") || "点击美音或英音练习发音";
+  els.phonetics.innerHTML = item.us ? `<span>US /${escapeHtml(item.us)}/</span>` : "点击美音练习发音";
   els.meaningZh.textContent = item.zh || "";
   els.meaningEn.textContent = item.en || "";
   els.meaningZh.hidden = !item.zh;
@@ -349,7 +393,7 @@ function renderCard(allowAutoplay = false) {
   updateProgress();
 
   if (allowAutoplay && state.autoplay) {
-    window.setTimeout(() => speak(item.w, state.accent, state.rate), 120);
+    window.setTimeout(() => speak(item.w, "en-US", state.rate), 120);
   }
 }
 
@@ -360,7 +404,7 @@ function revealMeaning() {
   els.revealButton.hidden = true;
 }
 
-function speak(text, lang = state.accent, rate = state.rate) {
+function speak(text, lang = "en-US", rate = state.rate) {
   if (!("speechSynthesis" in window) || !text) {
     showToast("当前浏览器不支持语音朗读");
     return;
@@ -370,36 +414,67 @@ function speak(text, lang = state.accent, rate = state.rate) {
   utterance.lang = lang;
   utterance.rate = Number(rate);
   const voices = speechSynthesis.getVoices();
-  const exact = voices.find((voice) => voice.lang.toLowerCase() === lang.toLowerCase());
-  const family = voices.find((voice) => voice.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
-  utterance.voice = exact || family || null;
+  const americanVoice = voices.find((voice) => voice.lang.toLowerCase().replace("_", "-") === "en-us");
+  utterance.voice = americanVoice || null;
   speechSynthesis.speak(utterance);
 }
 
-function markWord(status) {
+function markWord(decision) {
   const item = currentWord();
   if (!item) return;
 
   const progress = progressFor(item.w);
-  progress.status = status;
   progress.seen += 1;
-  progress[status === "known" ? "known" : "unknown"] += 1;
+  progress.lastDecision = decision;
   progress.lastSeen = new Date().toISOString();
+
+  if (decision === "unknown") {
+    progress.status = "learning";
+    progress.recognition = "unknown";
+    progress.familiarity = 0;
+    progress.unknown += 1;
+  } else if (decision === "pronunciation") {
+    progress.status = "known";
+    progress.recognition = "known";
+    progress.familiarity = Math.max(Number(progress.familiarity || 0), 1);
+    progress.pronunciation = "learning";
+    progress.known += 1;
+    progress.pronunciationReview += 1;
+  } else if (decision === "mastered") {
+    progress.status = "known";
+    progress.recognition = "known";
+    progress.familiarity = 3;
+    progress.pronunciation = "known";
+    progress.known += 1;
+    progress.pronunciationKnown += 1;
+  } else {
+    progress.status = "known";
+    progress.recognition = "known";
+    progress.familiarity = Math.max(Number(progress.familiarity || 0), 2);
+    progress.pronunciation = "known";
+    progress.known += 1;
+    progress.pronunciationKnown += 1;
+  }
+
   state.words[item.w] = progress;
   saveState();
 
-  els.wordCard.classList.add(status === "known" ? "exit-right" : "exit-left");
+  const exitClass = {
+    unknown: "exit-left",
+    known: "exit-right",
+    pronunciation: "exit-up",
+    mastered: "exit-down",
+  }[decision] || "exit-right";
+  els.wordCard.classList.add(exitClass);
   window.setTimeout(() => {
-    const removeFromFilteredQueue =
-      status === "known" && ["unmastered", "learning"].includes(state.mode);
-    if (removeFromFilteredQueue) {
+    if (!matchesMode(item)) {
       queue.splice(index, 1);
       if (index >= queue.length) index = 0;
     } else {
       index += 1;
       if (index >= queue.length) index = 0;
     }
-    state.positions[queueKey()] = index;
+    rememberCurrentWord();
     saveState();
     renderCard(true);
     updateStats();
@@ -412,6 +487,11 @@ function toggleFavorite() {
   const progress = progressFor(item.w);
   progress.favorite = !progress.favorite;
   state.words[item.w] = progress;
+  if (state.mode === "favorite" && !progress.favorite) {
+    queue.splice(index, 1);
+    if (index >= queue.length) index = 0;
+    rememberCurrentWord();
+  }
   saveState();
   renderCard(false);
   updateStats();
@@ -426,30 +506,43 @@ function updateProgress() {
 
 function updateStats() {
   const relevantWords = deck.map((item) => progressFor(item.w));
-  els.knownCount.textContent = relevantWords.filter((item) => item.status === "known").length.toLocaleString();
-  els.learningCount.textContent = relevantWords.filter((item) => item.status === "learning").length.toLocaleString();
-  els.favoriteCount.textContent = relevantWords.filter((item) => item.favorite).length.toLocaleString();
-  els.seenCount.textContent = relevantWords.filter((item) => item.seen > 0).length.toLocaleString();
+  els.knownCount.textContent = relevantWords.filter((item) => item.recognition === "known").length.toLocaleString();
+  els.learningCount.textContent = relevantWords.filter((item) => item.recognition === "unknown").length.toLocaleString();
+  els.pronunciationCount.textContent = relevantWords.filter((item) => item.pronunciation === "learning").length.toLocaleString();
+  els.masteredCount.textContent = relevantWords.filter((item) => item.familiarity === 3).length.toLocaleString();
 }
 
 function exportCsv() {
   const book = manifest.find((item) => item.id === state.bookId);
-  const rows = [["word", "us_phonetic", "uk_phonetic", "chinese", "english", "sources", "status", "seen", "known", "unknown", "favorite", "last_seen"]];
+  const queueWords = new Set(queue.map((item) => item.w));
+  const rows = [[
+    "word", "chinese", "english", "us_phonetic", "uk_phonetic", "sources",
+    "recognition", "familiarity_level_0_to_3", "pronunciation", "legacy_status",
+    "seen_count", "known_count", "unknown_count", "pronunciation_correct_count",
+    "pronunciation_review_count", "favorite", "last_decision", "last_seen", "in_current_filter",
+  ]];
   for (const item of deck) {
     const p = progressFor(item.w);
     rows.push([
       item.w,
-      item.us,
-      item.uk,
       item.zh,
       item.en,
+      item.us,
+      item.uk,
       (item.tags || []).join("|"),
+      p.recognition,
+      p.familiarity ?? "",
+      p.pronunciation,
       p.status,
       p.seen,
       p.known,
       p.unknown,
+      p.pronunciationKnown,
+      p.pronunciationReview,
       p.favorite ? "yes" : "no",
+      p.lastDecision,
       p.lastSeen,
+      queueWords.has(item.w) ? "yes" : "no",
     ]);
   }
   const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
@@ -483,24 +576,41 @@ function showToast(message) {
 }
 
 function handlePointerDown(event) {
+  if (event.target.closest("button")) return;
   touchStartX = event.clientX;
+  touchStartY = event.clientY;
   dragX = 0;
+  dragY = 0;
   els.wordCard.setPointerCapture?.(event.pointerId);
 }
 
 function handlePointerMove(event) {
   if (touchStartX === null) return;
   dragX = event.clientX - touchStartX;
-  const rotation = Math.max(-8, Math.min(8, dragX / 28));
-  els.wordCard.style.transform = `translateX(${dragX}px) rotate(${rotation}deg)`;
-  els.wordCard.style.opacity = String(Math.max(0.55, 1 - Math.abs(dragX) / 420));
+  dragY = event.clientY - touchStartY;
+  const horizontal = Math.abs(dragX) >= Math.abs(dragY);
+  if (horizontal) {
+    const rotation = Math.max(-8, Math.min(8, dragX / 28));
+    els.wordCard.style.transform = `translateX(${dragX}px) rotate(${rotation}deg)`;
+  } else {
+    els.wordCard.style.transform = `translateY(${dragY}px)`;
+  }
+  els.wordCard.style.opacity = String(Math.max(0.55, 1 - Math.max(Math.abs(dragX), Math.abs(dragY)) / 420));
 }
 
 function handlePointerUp() {
   if (touchStartX === null) return;
-  const decision = Math.abs(dragX) > 72 ? (dragX > 0 ? "known" : "learning") : null;
+  const horizontal = Math.abs(dragX) >= Math.abs(dragY);
+  const distance = horizontal ? Math.abs(dragX) : Math.abs(dragY);
+  const decision = distance > 72
+    ? horizontal
+      ? dragX > 0 ? "known" : "unknown"
+      : dragY > 0 ? "mastered" : "pronunciation"
+    : null;
   touchStartX = null;
+  touchStartY = null;
   if (decision) {
+    lastGestureAt = Date.now();
     markWord(decision);
   } else {
     els.wordCard.style.transform = "";
@@ -508,28 +618,53 @@ function handlePointerUp() {
   }
 }
 
+function cancelPointer() {
+  touchStartX = null;
+  touchStartY = null;
+  dragX = 0;
+  dragY = 0;
+  els.wordCard.style.transform = "";
+  els.wordCard.style.opacity = "";
+}
+
+function setControlsOpen(open) {
+  els.drawerBackdrop.hidden = !open;
+  els.controlDrawer.setAttribute("aria-hidden", String(!open));
+  els.menuButton.setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("controls-open", open);
+  if (open) els.closeDrawerButton.focus();
+  else els.wordCard.focus({ preventScroll: true });
+}
+
 function bindEvents() {
+  if (eventsBound) return;
+  eventsBound = true;
   els.bookSelect.addEventListener("change", () => loadBook(els.bookSelect.value, false));
   els.modeSelect.addEventListener("change", () => {
     state.mode = els.modeSelect.value;
     state.positions[queueKey()] = 0;
+    delete state.currentWords[queueKey()];
     saveState();
     buildQueue();
     renderCard(true);
   });
-  els.settingsButton.addEventListener("click", () => {
-    const open = els.settingsPanel.hidden;
-    els.settingsPanel.hidden = !open;
-    els.settingsButton.setAttribute("aria-expanded", String(open));
+  els.menuButton.addEventListener("click", () => setControlsOpen(true));
+  els.closeDrawerButton.addEventListener("click", () => setControlsOpen(false));
+  els.drawerBackdrop.addEventListener("click", (event) => {
+    if (event.target === els.drawerBackdrop) {
+      event.stopPropagation();
+      setControlsOpen(false);
+    }
+  });
+  els.controlDrawer.addEventListener("click", (event) => event.stopPropagation());
+  els.appShell.addEventListener("click", (event) => {
+    if (Date.now() - lastGestureAt < 350) return;
+    if (event.target.closest("button, select, input, a, #wordText, #controlDrawer")) return;
+    setControlsOpen(els.drawerBackdrop.hidden);
   });
   els.autoplayToggle.addEventListener("change", () => {
     state.autoplay = els.autoplayToggle.checked;
     saveState();
-  });
-  els.accentSelect.addEventListener("change", () => {
-    state.accent = els.accentSelect.value;
-    saveState();
-    speak(currentWord()?.w);
   });
   els.rateInput.addEventListener("input", () => {
     state.rate = Number(els.rateInput.value);
@@ -540,10 +675,11 @@ function bindEvents() {
   els.wordText.addEventListener("click", () => speak(currentWord()?.w));
   els.favoriteButton.addEventListener("click", toggleFavorite);
   els.usButton.addEventListener("click", () => speak(currentWord()?.w, "en-US", state.rate));
-  els.ukButton.addEventListener("click", () => speak(currentWord()?.w, "en-GB", state.rate));
-  els.slowButton.addEventListener("click", () => speak(currentWord()?.w, state.accent, Math.max(0.5, state.rate - 0.25)));
-  els.unknownButton.addEventListener("click", () => markWord("learning"));
+  els.slowButton.addEventListener("click", () => speak(currentWord()?.w, "en-US", Math.max(0.5, state.rate - 0.25)));
+  els.unknownButton.addEventListener("click", () => markWord("unknown"));
   els.knownButton.addEventListener("click", () => markWord("known"));
+  els.pronunciationButton.addEventListener("click", () => markWord("pronunciation"));
+  els.masteredButton.addEventListener("click", () => markWord("mastered"));
   els.exportButton.addEventListener("click", exportCsv);
   els.logoutButton.addEventListener("click", logout);
   els.resetButton.addEventListener("click", () => {
@@ -557,11 +693,14 @@ function bindEvents() {
   els.wordCard.addEventListener("pointerdown", handlePointerDown);
   els.wordCard.addEventListener("pointermove", handlePointerMove);
   els.wordCard.addEventListener("pointerup", handlePointerUp);
-  els.wordCard.addEventListener("pointercancel", handlePointerUp);
+  els.wordCard.addEventListener("pointercancel", cancelPointer);
   window.addEventListener("keydown", (event) => {
     if (["SELECT", "INPUT"].includes(document.activeElement?.tagName)) return;
-    if (event.key === "ArrowLeft") markWord("learning");
+    if (event.key === "Escape") setControlsOpen(false);
+    if (event.key === "ArrowLeft") markWord("unknown");
     if (event.key === "ArrowRight") markWord("known");
+    if (event.key === "ArrowUp") markWord("pronunciation");
+    if (event.key === "ArrowDown") markWord("mastered");
     if (event.key === "Enter") revealMeaning();
     if (event.key === " ") {
       event.preventDefault();
@@ -573,7 +712,6 @@ function bindEvents() {
 function syncControls() {
   els.bookSelect.value = state.bookId;
   els.modeSelect.value = state.mode;
-  els.accentSelect.value = state.accent;
   els.autoplayToggle.checked = state.autoplay;
   els.rateInput.value = String(state.rate);
   els.rateOutput.textContent = `${Number(state.rate).toFixed(2)}×`;
@@ -600,13 +738,14 @@ async function init() {
     if (!response.ok) throw new Error("账号配置加载失败");
     const config = await response.json();
     accounts = config.accounts || [];
-    const sessionUsername = sessionStorage.getItem(SESSION_KEY);
+    const sessionUsername = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
     const sessionAccount = accounts.find(
       (item) => item.username === sessionUsername && item.enabled !== false
     );
     if (sessionAccount) {
       await enterApp(sessionAccount);
     } else {
+      localStorage.removeItem(SESSION_KEY);
       sessionStorage.removeItem(SESSION_KEY);
       els.usernameInput.focus();
     }

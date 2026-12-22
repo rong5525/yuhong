@@ -1,4 +1,4 @@
-const CACHE_NAME = "vocabulary-v4";
+const CACHE_NAME = "vocabulary-v5";
 const APP_SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./data/manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -23,14 +23,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
+    fetch(event.request)
+      .then((response) => {
         if (!response.ok || new URL(event.request.url).origin !== location.origin) return response;
         const copy = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         return response;
-      });
-    })
+      })
+      .catch(() => caches.match(event.request))
   );
 });
