@@ -1,6 +1,13 @@
-# Yuhong · 个人简历网站
+# Yuhong · 个人网站
 
-一个不依赖框架的中英双语个人主页与简历框架，准备部署于 GitHub Pages，并使用自定义域名 `yuhong.li`。
+一个不依赖框架、部署在 GitHub Pages 并使用自定义域名 `yuhong.li` 的个人网站仓库。
+
+这个仓库集中保存两部分：
+
+- 根目录：中英双语个人主页与简历。
+- `vocabulary/`：带独立账号和 11 级递进词库的发音与背单词工具。
+
+账号、词库、检查和重新发布的完整流程见 [MAINTENANCE.md](MAINTENANCE.md)。
 
 ## 本地查看
 

@@ -6,22 +6,44 @@
     <meta name="theme-color" content="#111827" />
     <meta
       name="description"
-      content="免费、无账号、进度只保存在浏览器里的个人英语发音与词汇练习工具。"
+      content="支持独立账号和本机学习进度的个人英语发音与词汇练习工具。"
     />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="styles.css" />
     <title>发音卡 · Vocabulary</title>
   </head>
   <body>
-    <main class="app-shell">
+    <section class="login-screen" id="loginScreen" aria-labelledby="loginTitle">
+      <div class="login-card">
+        <p class="eyebrow">PERSONAL VOCABULARY TRAINER</p>
+        <h1 id="loginTitle">登录发音卡</h1>
+        <p class="login-intro">每个账号拥有独立的学习进度、错词和收藏记录。</p>
+        <form id="loginForm">
+          <label>
+            <span>用户名</span>
+            <input id="usernameInput" name="username" type="text" autocomplete="username" required />
+          </label>
+          <label>
+            <span>密码</span>
+            <input id="passwordInput" name="password" type="password" autocomplete="current-password" required />
+          </label>
+          <button class="login-button" id="loginButton" type="submit">登录</button>
+          <p class="login-error" id="loginError" role="alert" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+
+    <main class="app-shell" id="appShell" hidden>
       <header class="topbar">
         <div>
           <p class="eyebrow">PERSONAL VOCABULARY TRAINER</p>
           <h1>发音卡</h1>
         </div>
-        <button class="icon-button" id="settingsButton" type="button" aria-expanded="false">
-          设置
-        </button>
+        <div class="topbar-actions">
+          <span class="user-chip" id="userBadge"></span>
+          <button class="icon-button" id="settingsButton" type="button" aria-expanded="false">设置</button>
+          <button class="icon-button logout-button" id="logoutButton" type="button">退出</button>
+        </div>
       </header>
 
       <section class="control-panel" aria-label="学习设置">
@@ -121,7 +143,7 @@
       </section>
 
       <footer>
-        <p>无需注册。学习记录仅保存在当前浏览器中，不会上传。</p>
+        <p>各账号的学习记录独立保存在当前浏览器中，不会上传。</p>
         <p><a href="ATTRIBUTIONS.md">词库来源与开放许可</a></p>
       </footer>
     </main>

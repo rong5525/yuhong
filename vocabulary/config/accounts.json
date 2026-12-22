@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "accounts": [
+    {
+      "username": "roy",
+      "displayName": "Roy",
+      "enabled": true,
+      "iterations": 210000,
+      "salt": "fq/8W7bt4SebVP8JyeERZQ==",
+      "verifier": "f30sxeE6A60QPzoRNrfU0B0IgasNgeKm3BUrVxzxyQY=",
+      "fallbackIterations": 5000,
+      "fallbackVerifier": "638387543ec2a95d2d9c2bac50c80deee51d9f312ff59c8250b2f260764903a0"
+    }
+  ]
+}

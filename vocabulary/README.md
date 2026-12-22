@@ -1,6 +1,6 @@
 # 发音卡
 
-一个无账号、无广告、进度只保存在浏览器里的个人英语发音与词汇练习页面。
+一个支持独立账号、无广告、进度只保存在浏览器里的个人英语发音与词汇练习页面。
 
 ## 功能
 
@@ -11,6 +11,17 @@
 - 自动保存认识、错词、收藏和学习次数。
 - 错词复习、未掌握模式与完整 CSV 导出。
 - 可安装为 PWA；访问过的词库会被缓存以便离线使用。
+- 用户名和密码登录；每个账号的学习进度、错词和收藏彼此隔离。
+
+## 账号维护
+
+账号配置位于 `config/accounts.json`，其中只保存加盐后的密码校验值。新增或修改账号请在仓库根目录运行：
+
+```powershell
+.\vocabulary\scripts\manage-account.ps1 -Username alice -DisplayName "Alice"
+```
+
+完整维护和重新发布流程见仓库根目录的 `MAINTENANCE.md`。
 
 ## 本地预览
 
@@ -34,6 +45,6 @@ python .\vocabulary\scripts\build-wordlists.py
 
 ## 数据与隐私
 
-学习记录使用 `localStorage` 保存在当前浏览器，不会上传。清理浏览器数据会同时清除进度，请定期使用页面内的 CSV 导出功能备份。
+每个账号的学习记录分别使用 `localStorage` 保存在当前浏览器，不会上传。清理浏览器数据会同时清除进度，请定期使用页面内的 CSV 导出功能备份。
 
 词库来源及许可见 [ATTRIBUTIONS.md](ATTRIBUTIONS.md)。

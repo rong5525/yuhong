@@ -1,0 +1,65 @@
+# Yuhong 网站维护手册
+
+这份仓库是网站的唯一维护源：
+
+- 本地目录：`F:\People\yuhong_web`
+- GitHub：`https://github.com/rong5525/yuhong`
+- 网站：`http://yuhong.li`
+- 背单词：`http://yuhong.li/vocabulary/`
+
+## 目录说明
+
+- 根目录的 `index.html`、`styles.css`、`script.js`：个人主页。
+- `vocabulary/`：背单词网站的全部页面、账号配置、词库和维护脚本。
+- `vocabulary/config/accounts.json`：账号校验配置，只保存加盐后的校验值，不保存明文密码。
+- `vocabulary/data/raw/`：词库原始数据。
+- `vocabulary/data/01-*.json` 至 `11-*.json`：网站实际使用的递进词库。
+- `vocabulary/scripts/`：账号、词库和检查工具。
+
+## 新增或修改账号
+
+在 PowerShell 中进入仓库根目录，然后运行：
+
+```powershell
+.\vocabulary\scripts\manage-account.ps1 -Username alice -DisplayName "Alice"
+```
+
+脚本会安全地提示输入密码，并新增或覆盖同名账号。不要直接把明文密码写入任何文件。
+
+账号只负责登录和区分数据；学习进度仍保存在使用者当前浏览器中。同一个账号换电脑后不会自动同步进度。
+
+## 更新词库
+
+把原始数据放进 `vocabulary/data/raw/`，必要时调整 `build-wordlists.py`，然后运行：
+
+```powershell
+python .\vocabulary\scripts\build-wordlists.py
+```
+
+生成程序会重建 01—11 词库，并排除前面阶段已经出现的单词。
+
+## 发布前检查
+
+```powershell
+.\vocabulary\scripts\validate-site.ps1
+python -m http.server 4173
+```
+
+浏览器访问 `http://127.0.0.1:4173/vocabulary/`，检查登录、词库切换、朗读和进度。
+
+## 重新发布
+
+检查通过后执行：
+
+```powershell
+git status
+git add vocabulary MAINTENANCE.md README.md
+git commit -m "Describe this update"
+git push origin main
+```
+
+GitHub Pages 会自动发布主分支。通常等待一两分钟后刷新线上网站即可。
+
+## 安全边界
+
+当前网站是 GitHub Pages 静态网站。HTTPS 可用时密码通过 PBKDF2 加盐计算后校验；当前 HTTP 域名使用不含明文密码的兼容校验值。它足以作为个人使用和普通访问隔离，但静态网站无法提供服务端级别的保密能力。若未来要存放敏感数据、在线同步学习记录或开放给很多用户，应迁移到带数据库和服务端登录的部署方式。
