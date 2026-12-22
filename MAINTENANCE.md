@@ -10,6 +10,7 @@
 ## 目录说明
 
 - 根目录的 `index.html`、`styles.css`、`script.js`：个人主页。
+- `.nojekyll`：让 GitHub Pages 直接发布静态文件，不进行 Jekyll 转换。
 - `vocabulary/`：背单词网站的全部页面、账号配置、词库和维护脚本。
 - `vocabulary/config/accounts.json`：账号校验配置，只保存加盐后的校验值，不保存明文密码。
 - `vocabulary/data/raw/`：词库原始数据。
