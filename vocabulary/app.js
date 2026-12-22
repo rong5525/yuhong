@@ -1,10 +1,14 @@
 const STORAGE_KEY = "yuhong-vocabulary-v1";
 const TAG_LABELS = {
+  primary: "小学",
+  junior: "初中",
+  senior: "高中",
   ngsl: "NGSL",
   nawl: "NAWL",
   cet4: "CET-4",
   cet6: "CET-6",
   toefl: "TOEFL",
+  "gre-core": "GRE 1500",
   gre: "GRE",
 };
 
@@ -44,7 +48,7 @@ const els = {
 };
 
 const initialState = {
-  bookId: "master",
+  bookId: "01-primary",
   mode: "unmastered",
   accent: "en-US",
   rate: 0.85,
@@ -403,7 +407,7 @@ async function init() {
     els.bookSelect.innerHTML = manifest
       .map((book) => `<option value="${book.id}">${book.name} · ${book.count.toLocaleString()}</option>`)
       .join("");
-    if (!manifest.some((book) => book.id === state.bookId)) state.bookId = "master";
+    if (!manifest.some((book) => book.id === state.bookId)) state.bookId = manifest[0]?.id || "01-primary";
     syncControls();
     bindEvents();
     await loadBook(state.bookId, true);

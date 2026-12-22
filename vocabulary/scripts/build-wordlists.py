@@ -49,6 +49,13 @@ def load_qwerty(filename: str, tag: str) -> list[dict]:
     return dedupe(entries)
 
 
+def load_qwerty_many(filenames: list[str], tag: str) -> list[dict]:
+    entries: list[dict] = []
+    for filename in filenames:
+        entries.extend(load_qwerty(filename, tag))
+    return dedupe(entries)
+
+
 def load_ngsl() -> list[dict]:
     workbook = load_workbook(
         RAW / "NGSL_12_with_English_definitions.xlsx",
@@ -112,29 +119,10 @@ def load_nawl() -> list[dict]:
     )
 
 
-def merge_master(decks: list[tuple[str, list[dict]]]) -> list[dict]:
-    merged: OrderedDict[str, dict] = OrderedDict()
-    for tag, entries in decks:
-        for entry in entries:
-            word = entry["w"]
-            if word not in merged:
-                merged[word] = {
-                    "w": word,
-                    "us": entry.get("us", ""),
-                    "uk": entry.get("uk", ""),
-                    "zh": entry.get("zh", ""),
-                    "en": entry.get("en", ""),
-                    "tags": [tag],
-                }
-                continue
-
-            current = merged[word]
-            if tag not in current["tags"]:
-                current["tags"].append(tag)
-            for field in ("us", "uk", "zh", "en"):
-                if not current.get(field) and entry.get(field):
-                    current[field] = entry[field]
-    return list(merged.values())
+def take_new_words(entries: list[dict], seen: set[str]) -> list[dict]:
+    result = [entry for entry in entries if entry["w"] not in seen]
+    seen.update(entry["w"] for entry in result)
+    return result
 
 
 def write_json(path: Path, value: object) -> None:
@@ -146,51 +134,87 @@ def write_json(path: Path, value: object) -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    decks = [
-        ("ngsl", load_ngsl()),
-        ("nawl", load_nawl()),
-        ("cet4", load_qwerty("CET4_T.json", "cet4")),
-        ("cet6", load_qwerty("CET6_T.json", "cet6")),
-        ("toefl", load_qwerty("TOEFL_3_T.json", "toefl")),
-        ("gre", load_qwerty("GRE3000_3_T.json", "gre")),
+    primary_files = [
+        "PEPXiaoXue3_1_T.json",
+        "PEPXiaoXue3_2_T.json",
+        "PEPXiaoXue4_1_T.json",
+        "PEPXiaoXue4_2_T.json",
+        "PEPXiaoXue5_1_T.json",
+        "PEPXiaoXue5_2_T.json",
+        "PEPXiaoXue6_1_T.json",
+        "PEPXiaoXue6_2_T.json",
+    ]
+    junior_files = [
+        "PEPChuZhong7_1_T.json",
+        "PEPChuZhong7_2_T.json",
+        "PEPChuZhong8_1_T.json",
+        "PEPChuZhong8_2_T.json",
+        "PEPChuZhong9_1_T.json",
+    ]
+
+    primary = load_qwerty_many(primary_files, "primary")
+    junior = load_qwerty_many(junior_files, "junior")
+    senior = load_qwerty("GaoKao_3500.json", "senior")
+    ngsl = load_ngsl()
+    cet4 = load_qwerty("CET4_T.json", "cet4")
+    cet6 = load_qwerty("CET6_T.json", "cet6")
+    nawl = load_nawl()
+    toefl = load_qwerty("TOEFL_3_T.json", "toefl")
+    gre_core = load_qwerty("GRE_1500.json", "gre-core")
+    gre_full = load_qwerty("GRE3000_3_T.json", "gre")
+
+    coca = load_qwerty("coca20000.json", "coca")
+    coca_rank = {entry["w"]: index for index, entry in enumerate(coca)}
+    toefl_ranked = sorted(
+        enumerate(toefl),
+        key=lambda pair: (coca_rank.get(pair[1]["w"], 10**9), pair[0]),
+    )
+    toefl_core = [entry for _, entry in toefl_ranked[:2000]]
+
+    sources = [
+        ("01-primary", primary),
+        ("02-junior", junior),
+        ("03-senior", senior),
+        ("04-ngsl", ngsl),
+        ("05-cet4", cet4),
+        ("06-cet6", cet6),
+        ("07-nawl", nawl),
+        ("08-toefl-core", toefl_core),
+        ("09-toefl-full", toefl),
+        ("10-gre-core", gre_core),
+        ("11-gre-full", gre_full),
     ]
 
     labels = {
-        "ngsl": ("日常高频 · NGSL", "现代英语最常用词，适合先修正日常发音"),
-        "nawl": ("学术英语 · NAWL", "申请、论文和学术交流常用词"),
-        "cet4": ("大学英语四级", "CET-4 常用词"),
-        "cet6": ("大学英语六级", "CET-6 常用词"),
-        "toefl": ("TOEFL", "大学课堂与学术场景词汇"),
-        "gre": ("GRE 3000", "高阶阅读与逻辑表达词汇"),
+        "01-primary": ("01 小学核心词汇", "人教版小学三至六年级，学习路线起点"),
+        "02-junior": ("02 初中新增词汇", "已排除小学阶段出现过的单词"),
+        "03-senior": ("03 高中新增词汇", "高考 3500 中尚未在小学、初中出现的单词"),
+        "04-ngsl": ("04 日常高频补充 · NGSL", "NGSL 中前三级尚未覆盖的现代日常高频词"),
+        "05-cet4": ("05 大学英语四级新增 · CET-4", "四级词库中前四级尚未覆盖的单词"),
+        "06-cet6": ("06 大学英语六级新增 · CET-6", "六级词库中前五级尚未覆盖的单词"),
+        "07-nawl": ("07 学术英语新增 · NAWL", "申请、论文和学术交流所需的新增词"),
+        "08-toefl-core": ("08 TOEFL 核心高频词汇", "从完整托福词库按 COCA 常用频率筛选的核心部分"),
+        "09-toefl-full": ("09 TOEFL 完整补充词汇", "完整托福词库中前八级尚未覆盖的单词"),
+        "10-gre-core": ("10 GRE 高频核心 1500", "GRE 1500 中前九级尚未覆盖的单词"),
+        "11-gre-full": ("11 GRE 完整补充 3000", "GRE 3000 中前十级尚未覆盖的单词"),
     }
 
     manifest = []
-    for tag, entries in decks:
-        filename = f"{tag}.json"
-        write_json(OUT / filename, entries)
-        name, description = labels[tag]
+    seen: set[str] = set()
+    for deck_id, entries in sources:
+        progressive_entries = take_new_words(entries, seen)
+        filename = f"{deck_id}.json"
+        write_json(OUT / filename, progressive_entries)
+        name, description = labels[deck_id]
         manifest.append(
             {
-                "id": tag,
+                "id": deck_id,
                 "name": name,
                 "description": description,
-                "count": len(entries),
+                "count": len(progressive_entries),
                 "file": f"data/{filename}",
             }
         )
-
-    master = merge_master(decks)
-    write_json(OUT / "master.json", master)
-    manifest.insert(
-        0,
-        {
-            "id": "master",
-            "name": "统一总词库",
-            "description": "日常、学术、四六级、TOEFL 与 GRE 去重合并",
-            "count": len(master),
-            "file": "data/master.json",
-        },
-    )
     write_json(OUT / "manifest.json", manifest)
 
     print("Generated word lists:")
