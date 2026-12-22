@@ -34,10 +34,6 @@
     </section>
 
     <main class="app-shell" id="appShell" hidden>
-      <button class="menu-button" id="menuButton" type="button" aria-expanded="false" aria-controls="controlDrawer">
-        <span aria-hidden="true">•••</span><span class="sr-only">打开学习选项</span>
-      </button>
-
       <section class="progress-block" aria-label="学习进度">
         <div class="progress-copy">
           <span id="positionLabel">0 / 0</span>
@@ -49,41 +45,38 @@
       </section>
 
       <section class="study-stage" aria-live="polite">
-        <div class="swipe-hint swipe-hint-up">↑ 发音待练</div>
-        <div class="swipe-hint swipe-hint-left">← 不认识</div>
         <article class="word-card" id="wordCard" tabindex="0">
-          <div class="card-topline">
-            <div class="tag-list" id="tagList"></div>
-            <button class="mini-button" id="favoriteButton" type="button" aria-pressed="false">收藏</button>
-          </div>
+          <div class="tag-list" id="tagList" hidden></div>
 
           <div class="word-area">
             <h2 id="wordText">Loading</h2>
             <div class="phonetics" id="phonetics"></div>
           </div>
 
-          <div class="audio-row" id="audioRow">
-            <button class="audio-button" id="usButton" type="button">美音</button>
-            <button class="audio-button" id="slowButton" type="button">慢速</button>
-          </div>
-
-          <button class="reveal-button" id="revealButton" type="button">显示释义</button>
           <div class="meaning" id="meaning" hidden>
             <p class="meaning-zh" id="meaningZh"></p>
             <p class="meaning-en" id="meaningEn"></p>
           </div>
-          <p class="tap-hint">轻点空白处打开选项</p>
         </article>
-        <div class="swipe-hint swipe-hint-right">认识会读 →</div>
-        <div class="swipe-hint swipe-hint-down">↓ 熟练掌握</div>
       </section>
 
-      <section class="action-row" aria-label="四向单词判断">
-        <button class="decision-button pronunciation" id="pronunciationButton" type="button">发音待练</button>
-        <button class="decision-button unknown" id="unknownButton" type="button">不认识</button>
-        <button class="decision-button mastered" id="masteredButton" type="button">熟练掌握</button>
-        <button class="decision-button known" id="knownButton" type="button">认识会读</button>
-      </section>
+      <nav class="quick-controls" id="quickControls" aria-label="快捷控制" aria-hidden="true">
+        <section class="quick-tools" aria-label="显示和朗读控制">
+          <button id="revealButton" type="button" aria-pressed="false">显示释义</button>
+          <button id="usButton" type="button">美音</button>
+          <button id="slowButton" type="button">慢速</button>
+          <button id="favoriteButton" type="button" aria-pressed="false">收藏</button>
+          <button id="fullscreenButton" type="button" aria-pressed="false">全屏</button>
+          <button id="menuButton" type="button" aria-expanded="false" aria-controls="controlDrawer">选项</button>
+        </section>
+
+        <section class="action-row" aria-label="四向单词判断">
+          <button class="decision-button pronunciation" id="pronunciationButton" type="button">发音待练</button>
+          <button class="decision-button unknown" id="unknownButton" type="button">不认识</button>
+          <button class="decision-button mastered" id="masteredButton" type="button">熟练掌握</button>
+          <button class="decision-button known" id="knownButton" type="button">认识会读</button>
+        </section>
+      </nav>
 
       <div class="drawer-backdrop" id="drawerBackdrop" hidden>
         <aside class="control-drawer" id="controlDrawer" aria-label="学习选项" aria-hidden="true">

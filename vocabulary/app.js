@@ -23,6 +23,7 @@ const els = {
   loginButton: document.querySelector("#loginButton"),
   loginError: document.querySelector("#loginError"),
   appShell: document.querySelector("#appShell"),
+  quickControls: document.querySelector("#quickControls"),
   userBadge: document.querySelector("#userBadge"),
   logoutButton: document.querySelector("#logoutButton"),
   menuButton: document.querySelector("#menuButton"),
@@ -47,9 +48,9 @@ const els = {
   meaningEn: document.querySelector("#meaningEn"),
   revealButton: document.querySelector("#revealButton"),
   favoriteButton: document.querySelector("#favoriteButton"),
-  audioRow: document.querySelector("#audioRow"),
   usButton: document.querySelector("#usButton"),
   slowButton: document.querySelector("#slowButton"),
+  fullscreenButton: document.querySelector("#fullscreenButton"),
   unknownButton: document.querySelector("#unknownButton"),
   knownButton: document.querySelector("#knownButton"),
   pronunciationButton: document.querySelector("#pronunciationButton"),
@@ -87,6 +88,7 @@ let dragY = 0;
 let toastTimer = null;
 let eventsBound = false;
 let lastGestureAt = 0;
+let quickControlsVisible = false;
 let state = structuredClone(initialState);
 
 function storageKey(username) {
@@ -356,7 +358,8 @@ function renderCard(allowAutoplay = false) {
   const item = currentWord();
   revealed = false;
   els.meaning.hidden = true;
-  els.revealButton.hidden = false;
+  els.revealButton.textContent = "显示释义";
+  els.revealButton.setAttribute("aria-pressed", "false");
   els.wordCard.classList.remove("exit-left", "exit-right", "exit-up", "exit-down");
   els.wordCard.style.transform = "";
   els.wordCard.style.opacity = "";
@@ -367,15 +370,18 @@ function renderCard(allowAutoplay = false) {
     els.tagList.innerHTML = "";
     els.meaningZh.textContent = "";
     els.meaningEn.textContent = "";
-    els.revealButton.hidden = true;
-    els.favoriteButton.hidden = true;
-    els.audioRow.hidden = true;
+    els.revealButton.disabled = true;
+    els.favoriteButton.disabled = true;
+    els.usButton.disabled = true;
+    els.slowButton.disabled = true;
     updateProgress();
     return;
   }
 
-  els.favoriteButton.hidden = false;
-  els.audioRow.hidden = false;
+  els.revealButton.disabled = false;
+  els.favoriteButton.disabled = false;
+  els.usButton.disabled = false;
+  els.slowButton.disabled = false;
   els.wordText.textContent = item.w;
   els.tagList.innerHTML = (item.tags || [])
     .map((tag) => `<span class="tag">${TAG_LABELS[tag] || tag}</span>`)
@@ -399,9 +405,40 @@ function renderCard(allowAutoplay = false) {
 
 function revealMeaning() {
   if (!currentWord()) return;
-  revealed = true;
-  els.meaning.hidden = false;
-  els.revealButton.hidden = true;
+  revealed = !revealed;
+  els.meaning.hidden = !revealed;
+  els.revealButton.textContent = revealed ? "隐藏释义" : "显示释义";
+  els.revealButton.setAttribute("aria-pressed", String(revealed));
+}
+
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function updateFullscreenButton() {
+  const active = Boolean(fullscreenElement());
+  els.fullscreenButton.textContent = active ? "退出全屏" : "全屏";
+  els.fullscreenButton.setAttribute("aria-pressed", String(active));
+}
+
+async function toggleFullscreen() {
+  try {
+    if (fullscreenElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) await exit.call(document);
+    } else {
+      const enter = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (!enter) {
+        showToast("当前浏览器不支持网页全屏，可添加到主屏幕使用");
+        return;
+      }
+      await enter.call(document.documentElement);
+    }
+    updateFullscreenButton();
+  } catch (error) {
+    console.error(error);
+    showToast("当前浏览器未允许进入全屏");
+  }
 }
 
 function speak(text, lang = "en-US", rate = state.rate) {
@@ -422,6 +459,7 @@ function speak(text, lang = "en-US", rate = state.rate) {
 function markWord(decision) {
   const item = currentWord();
   if (!item) return;
+  setQuickControlsVisible(false);
 
   const progress = progressFor(item.w);
   progress.seen += 1;
@@ -628,12 +666,19 @@ function cancelPointer() {
 }
 
 function setControlsOpen(open) {
+  if (open) setQuickControlsVisible(false);
   els.drawerBackdrop.hidden = !open;
   els.controlDrawer.setAttribute("aria-hidden", String(!open));
   els.menuButton.setAttribute("aria-expanded", String(open));
   document.body.classList.toggle("controls-open", open);
   if (open) els.closeDrawerButton.focus();
   else els.wordCard.focus({ preventScroll: true });
+}
+
+function setQuickControlsVisible(visible) {
+  quickControlsVisible = visible;
+  els.quickControls.setAttribute("aria-hidden", String(!visible));
+  document.body.classList.toggle("quick-controls-open", visible);
 }
 
 function bindEvents() {
@@ -659,8 +704,9 @@ function bindEvents() {
   els.controlDrawer.addEventListener("click", (event) => event.stopPropagation());
   els.appShell.addEventListener("click", (event) => {
     if (Date.now() - lastGestureAt < 350) return;
-    if (event.target.closest("button, select, input, a, #wordText, #controlDrawer")) return;
-    setControlsOpen(els.drawerBackdrop.hidden);
+    if (event.target.closest("button, select, input, a, #wordText, #controlDrawer, #quickControls")) return;
+    if (!els.drawerBackdrop.hidden) return;
+    setQuickControlsVisible(!quickControlsVisible);
   });
   els.autoplayToggle.addEventListener("change", () => {
     state.autoplay = els.autoplayToggle.checked;
@@ -676,6 +722,9 @@ function bindEvents() {
   els.favoriteButton.addEventListener("click", toggleFavorite);
   els.usButton.addEventListener("click", () => speak(currentWord()?.w, "en-US", state.rate));
   els.slowButton.addEventListener("click", () => speak(currentWord()?.w, "en-US", Math.max(0.5, state.rate - 0.25)));
+  els.fullscreenButton.addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", updateFullscreenButton);
+  document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
   els.unknownButton.addEventListener("click", () => markWord("unknown"));
   els.knownButton.addEventListener("click", () => markWord("known"));
   els.pronunciationButton.addEventListener("click", () => markWord("pronunciation"));
@@ -696,7 +745,10 @@ function bindEvents() {
   els.wordCard.addEventListener("pointercancel", cancelPointer);
   window.addEventListener("keydown", (event) => {
     if (["SELECT", "INPUT"].includes(document.activeElement?.tagName)) return;
-    if (event.key === "Escape") setControlsOpen(false);
+    if (event.key === "Escape") {
+      if (!els.drawerBackdrop.hidden) setControlsOpen(false);
+      else setQuickControlsVisible(false);
+    }
     if (event.key === "ArrowLeft") markWord("unknown");
     if (event.key === "ArrowRight") markWord("known");
     if (event.key === "ArrowUp") markWord("pronunciation");

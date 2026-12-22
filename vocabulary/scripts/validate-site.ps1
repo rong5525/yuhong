@@ -14,7 +14,7 @@ try {
 
   $html = Get-Content -LiteralPath (Join-Path $siteRoot 'index.html') -Raw
   $app = Get-Content -LiteralPath (Join-Path $siteRoot 'app.js') -Raw
-  foreach ($requiredId in @('controlDrawer', 'pronunciationButton', 'masteredButton', 'audioRow')) {
+  foreach ($requiredId in @('controlDrawer', 'quickControls', 'fullscreenButton', 'pronunciationButton', 'masteredButton')) {
     if ($html -notmatch "id=`"$requiredId`"") { throw "Missing required interface element: $requiredId." }
   }
   foreach ($requiredExportField in @('recognition', 'familiarity_level_0_to_3', 'pronunciation', 'last_decision')) {

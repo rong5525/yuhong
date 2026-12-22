@@ -1,4 +1,4 @@
-const CACHE_NAME = "vocabulary-v5";
+const CACHE_NAME = "vocabulary-v6";
 const APP_SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./data/manifest.json"];
 
 self.addEventListener("install", (event) => {

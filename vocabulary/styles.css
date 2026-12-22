@@ -264,3 +264,110 @@ footer a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+/* Immersive study mode: controls stay hidden until the learner taps the stage. */
+.progress-block {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+body.quick-controls-open .progress-block {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.study-stage {
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+
+.word-card {
+  width: min(100%, 760px);
+  height: calc(100dvh - 16px);
+  min-height: 0;
+  border-radius: 26px;
+}
+
+.quick-controls {
+  position: fixed;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: max(10px, env(safe-area-inset-left));
+  z-index: 24;
+  display: grid;
+  width: min(calc(100% - 20px), 760px);
+  margin: 0 auto;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+  opacity: 0;
+  background: rgba(7, 16, 29, 0.9);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(18px);
+  pointer-events: none;
+  transform: translateY(calc(100% + 24px));
+  transition: opacity 160ms ease, transform 180ms ease;
+}
+
+body.quick-controls-open .quick-controls {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.quick-tools {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+}
+
+.quick-tools button {
+  min-width: 0;
+  min-height: 43px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 11px;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.88rem;
+  font-weight: 750;
+}
+
+.quick-tools button[aria-pressed="true"] {
+  border-color: #8eb6ff;
+  color: #fff;
+  background: rgba(60, 116, 221, 0.38);
+}
+
+.quick-tools button:disabled,
+.decision-button:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+
+.quick-controls .action-row {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  width: 100%;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .quick-controls {
+    padding: 8px;
+    border-radius: 17px;
+  }
+
+  .quick-tools {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .quick-tools button,
+  .decision-button {
+    min-height: 42px;
+    font-size: 0.82rem;
+  }
+}
